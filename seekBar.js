@@ -36,6 +36,20 @@ export class SeekBarManager {
         // (e.g. YouTube ad break) without NameOwnerChanged firing
         this._childAddedId = this._messageView.connect('child-added',
             () => this._queueSync());
+
+        // the lock screen's MessageView is destroyed with the UnlockDialog
+        this._viewDestroyedId = this._messageView.connect('destroy', () => {
+            this._messageView = null;
+            this._childAddedId = 0;
+            this._viewDestroyedId = 0;
+            if (this._syncId) {
+                GLib.source_remove(this._syncId);
+                this._syncId = 0;
+            }
+            for (const bar of Object.values(this.bars))
+                bar._stopTimer();
+            this.bars = {};
+        });
     }
 
     // debounce; the MediaMessage shows up a bit after NameOwnerChanged
@@ -50,6 +64,8 @@ export class SeekBarManager {
     }
 
     _sync() {
+        if (!this._messageView)
+            return;
         const present = new Set();
         for (const message of this._messageView.messages) {
             const busName = message._player?._busName;
@@ -71,14 +87,26 @@ export class SeekBarManager {
     }
 
     destroy() {
-        if (this._syncId)
+        if (this._syncId) {
             GLib.source_remove(this._syncId);
-        if (this._nameOwnerId)
+            this._syncId = 0;
+        }
+        if (this._nameOwnerId) {
             Gio.DBus.session.signal_unsubscribe(this._nameOwnerId);
-        if (this._childAddedId)
-            this._messageView.disconnect(this._childAddedId);
+            this._nameOwnerId = 0;
+        }
+        if (this._messageView) {
+            if (this._childAddedId)
+                this._messageView.disconnect(this._childAddedId);
+            if (this._viewDestroyedId)
+                this._messageView.disconnect(this._viewDestroyedId);
+        }
+        this._messageView = null;
+        this._childAddedId = 0;
+        this._viewDestroyedId = 0;
         for (const bar of Object.values(this.bars))
             bar.destroy();
+        this.bars = {};
     }
 }
 
@@ -126,11 +154,17 @@ export class SeekBar extends St.BoxLayout {
     }
 
     destroy() {
-        if (this._timerId)
-            GLib.source_remove(this._timerId);
+        this._stopTimer();
         this._proxy.disconnectObject(this);
 
         super.destroy();
+    }
+
+    _stopTimer() {
+        if (this._timerId) {
+            GLib.source_remove(this._timerId);
+            this._timerId = 0;
+        }
     }
 
     _onProxyReady() {
