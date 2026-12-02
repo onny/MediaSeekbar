@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/), versions follow the
 extension's `version-name`.
 
+## [1.3.0]
+
+### Added
+- ±15 second seek buttons with Android-style circular arrow icons next to the
+  slider.
+
 ## [1.2.0]
 
 ### Added

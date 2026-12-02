@@ -17,6 +17,7 @@ rm -rf "${BUILD_DIR}"
 mkdir -p "${STAGE_DIR}"
 
 cp metadata.json extension.js seekBar.js stylesheet.css LICENSE "${STAGE_DIR}/"
+cp -r icons "${STAGE_DIR}/"
 
 ( cd "${STAGE_DIR}" && zip -qr "${OUT_ZIP}" . )
 

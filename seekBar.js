@@ -12,6 +12,11 @@ const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
 
 const MprisPlayerProxy = Gio.DBusProxy.makeProxyWrapper(loadInterfaceXML(PLAYER_IFACE));
 
+const EXTENSION_DIR = Gio.File.new_for_uri(import.meta.url).get_parent();
+const SEEK_ARROW_ICON = new Gio.FileIcon({
+    file: EXTENSION_DIR.get_child('icons').get_child('seek-arrow-symbolic.svg'),
+});
+
 function formatTime(microseconds) {
     const iso = new Date(Math.max(0, microseconds) / 1000).toISOString();
     return iso.slice(11, 13) === '00' ? iso.slice(14, 19) : iso.slice(11, 19);
@@ -100,6 +105,46 @@ export class SeekBar extends St.BoxLayout {
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._positionLabel = timeLabel();
+
+        const stepButton = (seconds) => {
+            const icon = new St.Icon({
+                gicon: SEEK_ARROW_ICON,
+                icon_size: 30,
+                style_class: 'seek-step-icon-image',
+            });
+            if (seconds > 0) {
+                icon.set_pivot_point(0.5, 0.5);
+                icon.scale_x = -1;
+            }
+
+            const label = new St.Label({
+                style_class: 'seek-step-label',
+                text: '15',
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            label.set_translation(0, 1, 0);
+
+            const content = new St.Widget({
+                layout_manager: new Clutter.BinLayout(),
+                style_class: 'seek-step-icon',
+            });
+            content.add_child(icon);
+            content.add_child(label);
+
+            const button = new St.Button({
+                style_class: 'seek-step-button',
+                can_focus: true,
+                reactive: false,
+                child: content,
+            });
+            button.accessible_name = seconds < 0 ? '-15 seconds' : '+15 seconds';
+            button.connect('clicked', () => this._seekRelative(seconds));
+            return button;
+        };
+        this._seekBackButton = stepButton(-15);
+        this._seekForwardButton = stepButton(15);
+
         this._slider = new Slider(0);
         this._slider.add_style_class_name('seek-slider');
         this._slider.x_expand = true;
@@ -118,7 +163,9 @@ export class SeekBar extends St.BoxLayout {
         this._durationLabel = timeLabel();
 
         this.add_child(this._positionLabel);
+        this.add_child(this._seekBackButton);
         this.add_child(this._slider);
+        this.add_child(this._seekForwardButton);
         this.add_child(this._durationLabel);
 
         this._proxy = MprisPlayerProxy(Gio.DBus.session, busName, MPRIS_PATH,
@@ -160,15 +207,30 @@ export class SeekBar extends St.BoxLayout {
         this._forwardProperty('CanSeek', canSeek => {
             this._canSeek = Boolean(canSeek);
             this._slider.reactive = this._canSeek;
+            this._seekBackButton.reactive = this._canSeek;
+            this._seekForwardButton.reactive = this._canSeek;
         });
         this._resync();
     }
 
     // SetPosition isn't in the shell's XML
     _seek(fraction) {
+        if (this._length <= 0)
+            return;
+        this._setPosition(fraction * this._length);
+    }
+
+    _seekRelative(seconds) {
+        if (!this._canSeek || this._length <= 0)
+            return;
+        this._setPosition(this._currentPosition() + seconds * 1000000);
+    }
+
+    _setPosition(position) {
         if (!this._canSeek || !this._trackId || this._length <= 0)
             return;
-        const targetMicros = Math.floor(fraction * this._length);
+        const targetMicros =
+            Math.floor(Math.min(Math.max(position, 0), this._length));
         this._proxy.get_connection().call(
             this._busName, MPRIS_PATH, PLAYER_IFACE, 'SetPosition',
             new GLib.Variant('(ox)', [this._trackId, targetMicros]),
@@ -178,13 +240,17 @@ export class SeekBar extends St.BoxLayout {
         this._renderPosition();
     }
 
-    _renderPosition() {
-        if (this._dragging || this._length <= 0)
-            return;
+    _currentPosition() {
         const elapsed = this._proxy.PlaybackStatus === 'Playing'
             ? GLib.get_monotonic_time() - this._baseAt
             : 0;
-        const position = this._basePosition + elapsed;
+        return this._basePosition + elapsed;
+    }
+
+    _renderPosition() {
+        if (this._dragging || this._length <= 0)
+            return;
+        const position = this._currentPosition();
         this._positionLabel.text = formatTime(position);
         this._slider.value = Math.min(Math.max(position / this._length, 0), 1);
     }
