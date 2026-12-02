@@ -14,6 +14,7 @@ It subscribes to MPRIS players on the session bus and attaches a seek bar to
 each media message in the date/notifications menu. Duration, track id and
 `CanSeek` are read from the player's MPRIS proxy; position is tracked from a
 local monotonic clock between state changes, and `SetPosition` is called over
-D-Bus on release or when a ±15 second button is pressed. The bar hides for
-tracks with no duration (radios / streams) and goes non-interactive when the
-player can't seek.
+D-Bus on release or when a ±15 second button is pressed. Players that don't
+expose `mpris:trackid` fall back to the relative `Seek` method. The bar hides
+for tracks with no duration (radios / streams) and goes non-interactive when
+the player can't seek.
