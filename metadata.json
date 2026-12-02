@@ -1,8 +1,9 @@
 {
   "uuid": "mediaseekbar@carlosjdelgado",
   "name": "Media Seekbar",
-  "description": "Adds a progress/seek bar with elapsed and total time to the media playback controls in the notifications (date menu). Drag to seek on tracks that support seeking via MPRIS.",
+  "description": "Adds a progress/seek bar with elapsed and total time to the media playback controls in the notifications (date menu), quick settings and on the lock screen. Drag to seek on tracks that support seeking via MPRIS.",
   "shell-version": ["48", "49", "50", "51"],
+  "session-modes": ["user", "unlock-dialog"],
   "version-name": "1.2.0",
   "url": "https://github.com/carlosjdelgado/MediaSeekbar"
 }

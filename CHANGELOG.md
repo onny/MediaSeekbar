@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/), versions follow the
 extension's `version-name`.
 
+## [1.3.0]
+
+### Added
+- Seek bar support in the quick settings menu and on the lock screen, which
+  both use their own message view (notably in gnome-shell-mobile).
+- The extension now declares the `unlock-dialog` session mode so it can run
+  while the lock screen is active.
+
+### Fixed
+- Stop position timers when a message view is destroyed (e.g. when the lock
+  screen's unlock dialog goes away), avoiding repeated errors from disposed
+  actors.
+
 ## [1.2.0]
 
 ### Added
