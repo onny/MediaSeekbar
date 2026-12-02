@@ -12,3 +12,18 @@
 .seek-slider {
     min-height: 16px;
 }
+
+.seek-step-button {
+    padding: 6px;
+    border-radius: 999px;
+}
+
+.seek-step-icon-image {
+    -st-icon-style: symbolic;
+}
+
+.seek-step-label {
+    font-size: 0.6em;
+    font-weight: bold;
+    font-feature-settings: "tnum";
+}
