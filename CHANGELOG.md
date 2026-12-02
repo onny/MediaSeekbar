@@ -10,6 +10,11 @@ extension's `version-name`.
 - ±15 second seek buttons with Android-style circular arrow icons next to the
   slider.
 
+### Fixed
+- Seeking now works with players that don't expose `mpris:trackid` (e.g. GNOME
+  Podcasts): fall back to the relative MPRIS `Seek` method instead of only
+  using `SetPosition`.
+
 ## [1.2.0]
 
 ### Added

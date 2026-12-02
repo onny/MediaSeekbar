@@ -223,19 +223,45 @@ export class SeekBar extends St.BoxLayout {
     _seekRelative(seconds) {
         if (!this._canSeek || this._length <= 0)
             return;
-        this._setPosition(this._currentPosition() + seconds * 1000000);
+        if (this._trackId)
+            this._setPosition(this._currentPosition() + seconds * 1000000);
+        else
+            this._seekBy(seconds * 1000000);
     }
 
     _setPosition(position) {
-        if (!this._canSeek || !this._trackId || this._length <= 0)
+        if (!this._canSeek || this._length <= 0)
             return;
-        const targetMicros =
-            Math.floor(Math.min(Math.max(position, 0), this._length));
+        const target = Math.min(Math.max(position, 0), this._length);
+        // Some players (e.g. GNOME Podcasts) don't expose mpris:trackid,
+        // which SetPosition requires. Fall back to the relative Seek method.
+        if (!this._trackId) {
+            this._seekBy(target - this._currentPosition());
+            return;
+        }
+        const targetMicros = Math.floor(target);
         this._proxy.get_connection().call(
             this._busName, MPRIS_PATH, PLAYER_IFACE, 'SetPosition',
             new GLib.Variant('(ox)', [this._trackId, targetMicros]),
             null, Gio.DBusCallFlags.NONE, -1, null, null);
         this._basePosition = targetMicros;
+        this._baseAt = GLib.get_monotonic_time();
+        this._renderPosition();
+    }
+
+    _seekBy(offset) {
+        if (!this._canSeek || this._length <= 0)
+            return;
+        const current = this._currentPosition();
+        const target = Math.min(Math.max(current + offset, 0), this._length);
+        const delta = Math.round(target - current);
+        if (delta !== 0) {
+            this._proxy.get_connection().call(
+                this._busName, MPRIS_PATH, PLAYER_IFACE, 'Seek',
+                new GLib.Variant('(x)', [delta]),
+                null, Gio.DBusCallFlags.NONE, -1, null, null);
+        }
+        this._basePosition = Math.floor(target);
         this._baseAt = GLib.get_monotonic_time();
         this._renderPosition();
     }
